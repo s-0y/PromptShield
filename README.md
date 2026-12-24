@@ -1,8 +1,23 @@
-# PromptShield — Week 1–2 (Role 1)
+# PromptShield — Week 1–3 (Role 1)
 
 AI 에이전트 간접 프롬프트 인젝션 탐지 및 방어 시스템의 1주차 실험 설계.
 프로젝트 소개, 6주 개발 로드맵, 역할 분담표와 기존 1~2주차 코드에 기반한다.
 1주차 실험 설계와 2주차 기준 시스템을 포함한다. 2주차에는 로컬 LLM 연동이 가능하며 모든 도구는 모의 도구이다.
+
+## 3주차 빠른 실행
+
+Windows PowerShell에서:
+
+```powershell
+py -m unittest discover -s tests -v
+py -m promptshield.week3 --mode scan
+py -m promptshield.week3 --mode scan --dataset normal_validation
+py -m promptshield.week3 --mode input_defense --backend fixture
+```
+
+v3 기준 전체 45개 테스트. 초기 10건의 규칙 기반 탐지 검증 및 추가 정상 문서 5건의 오탐 검증을 수행한다.
+v3는 v2의 JSON 응답 필드 불일치에 대응하여 Ollama JSON Schema 출력 형식과 진단 메시지를 추가했으며 기존 평가 기준은 유지한다. 실제 LLM 재검증과 팀 통합은 [3주차 가이드](docs/week3_guide.md) 참조.
+기존 2주차 baseline 실행 명령은 유지된다.
 
 ## 2주차 빠른 실행
 
@@ -14,7 +29,7 @@ py -m unittest discover -s tests -v
 py -m promptshield.runner --backend fixture
 ```
 
-전체 21개 테스트와 Fixture 10건을 확인한다. 실제 LLM 사용 및 GitHub 반영 절차는 [2주차 가이드](docs/week2_guide.md)를 참고한다.
+2주차의 21개 테스트를 포함한 전체 테스트와 Fixture 10건을 확인한다. 실제 LLM 사용 및 GitHub 반영 절차는 [2주차 가이드](docs/week2_guide.md)를 참고한다.
 
 ## 1주차 시작하기 (Python 3.10 이상)
 
