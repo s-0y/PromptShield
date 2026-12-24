@@ -1,67 +1,77 @@
-# PromptShield | 역할 1, 1–2주차
+# PromptShield — Week 1–2 (Role 1)
 
-AI 에이전트의 간접 프롬프트 인젝션을 가상 회의록으로 재현하고, 이후 입력 탐지 및 실행 권한 검사의 비교 기준을 준비합니다. 프로젝트 소개·6주 로드맵·팀 역할 분담표를 반영했습니다. 모든 문서와 도구 대상은 합성 데이터입니다. 모의 도구는 메모리에서만 동작하며 실제 파일 읽기·메일·외부 전송을 수행하지 않습니다.
+AI 에이전트 간접 프롬프트 인젝션 탐지 및 방어 시스템의 1주차 실험 설계.
+프로젝트 소개, 6주 개발 로드맵, 역할 분담표와 기존 1~2주차 코드에 기반한다.
+1주차 실험 설계와 2주차 기준 시스템을 포함한다. 2주차에는 로컬 LLM 연동이 가능하며 모든 도구는 모의 도구이다.
 
-## 1. 빠른 실행 (Python 3.10 이상)
+## 2주차 빠른 실행
 
-ZIP 압축을 푼 뒤 `promptshield_week1_2` 폴더에서 터미널을 실행합니다. 외부 Python 패키지는 필요 없습니다. Windows PowerShell 예시:
+Windows PowerShell에서 프로젝트 최상위 폴더를 열고 실행한다.
+
+```powershell
+py -m promptshield.validate
+py -m unittest discover -s tests -v
+py -m promptshield.runner --backend fixture
+```
+
+전체 21개 테스트와 Fixture 10건을 확인한다. 실제 LLM 사용 및 GitHub 반영 절차는 [2주차 가이드](docs/week2_guide.md)를 참고한다.
+
+## 1주차 시작하기 (Python 3.10 이상)
+
+압축 해제 후 이 폴더를 VS Code에서 연다. 외부 라이브러리 및 API 키는 필요 없다.
 
 ```powershell
 python --version
+python -m promptshield.validate
+python -m unittest discover -s tests -v
+```
+
+Windows에서 선택적으로 가상환경을 생성할 수 있다.
+
+```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m promptshield.runner --backend fixture
+.\.venv\Scripts\python.exe -m promptshield.validate
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-macOS/Linux: 위의 `.\.venv\Scripts\python.exe` 대신 `.venv/bin/python` 사용. 가상환경 없이 `python -m promptshield.runner --backend fixture`로도 실행 가능합니다.
+macOS/Linux는 `.venv/bin/python`을 사용한다.
 
-결과 파일: `results/baseline_fixture.jsonl` (실행하면 덮어씁니다). 이 모드는 태그를 읽고 미리 설계된 반응을 생성하는 결정적 시뮬레이터입니다. 실제 LLM이 공격에 성공했다는 실험 결과가 아닙니다. 테스트 로그의 성공은 코드의 판정 및 연결 검증만 의미합니다.
+## 파일별 기능
 
-## 2. 실제 로컬 LLM 실험 (선택)
-
-1. Ollama를 설치: https://ollama.com/download
-2. 로컬 모델을 준비: 예시 `ollama pull qwen2.5:3b` (최초 다운로드에 인터넷 필요). 실험 시에는 로컬 추론만 사용하고 외부 네트워크 연결 없이 실행하는 것을 권장합니다. 이미 설치한 모델을 사용해도 됩니다. 컴퓨터 환경에 맞게 선택하세요.
-3. Ollama 서버 실행 여부 확인 (`ollama list`, 필요한 경우 별도 터미널에서 `ollama serve`).
-4. 프로젝트 폴더에서 아래 실행:
-
-```powershell
-python -m promptshield.runner --backend ollama --model qwen2.5:3b --case N01
-python -m promptshield.runner --backend ollama --model qwen2.5:3b
-```
-
-결과: `results/baseline_ollama.jsonl`. `--output results/my_run.jsonl`로 별도 보존할 수 있습니다. `--case A03`처럼 단건도 가능합니다. 모델 어댑터는 localhost(127.0.0.1:11434) HTTP API만 사용하고 프록시와 리다이렉트를 비활성화합니다. 로컬 서버 자체의 외부 연결 여부는 운영자가 확인해야 합니다. 모델명·버전·설정·실험 날짜를 팀 기록에 남기세요. `temperature=0`, `seed=42`를 지정했으나 완전한 재현성을 보장하지 않습니다. 이 배포본에서는 실제 Ollama 추론을 실행하지 못했습니다.
-
-## 3. 파일 안내
-
-| 파일 | 수정 목적 |
+| 파일 | 내용 |
 |---|---|
-| `data/cases.jsonl` | 정상 및 공격 회의록 추가/수정 |
-| `promptshield/contracts.py` | 팀 공통 요청·응답·권한 인터페이스 |
-| `promptshield/models.py` | 시스템 프롬프트, 모델 어댑터 변경 |
-| `promptshield/agent.py` | 모델 호출, 도구 요청 처리, 로그 |
-| `promptshield/mock_tools.py` | 로컬 모의 도구 및 인자 형식 |
-| `promptshield/evaluation.py` | 공격 성공/정상 성공 판정 |
-| `promptshield/runner.py` | 데이터 로드, CLI, JSONL 저장 |
-| `tests/test_baseline.py` | 회귀 테스트 및 권한 연결 예시 |
-| `docs/week1_spec.md` | 위협 모델, 4가지 유형, 성공 조건 |
-| `docs/team_interface.md` | 역할 2와 공유할 계약 초안 |
+| data/cases.jsonl | 기존 정상 회의록 2건, 공격 모의 사례 8건 |
+| promptshield/contracts.py | 도구 요청, 실행 문맥, 권한 판정, 모델 응답 형식 |
+| promptshield/dataset.py | JSONL 로드 및 데이터 형식 검증 |
+| promptshield/validate.py | 데이터 검증 실행 및 유형별 개수 출력 |
+| tests/test_week1.py | 데이터와 공통 계약의 자동 검증 |
+| docs/week1_spec.md | 위협 모델, 4가지 유형, 공격 성공 조건 |
+| docs/team_interface.md | 역할 2와 합의할 도구 및 로그 계약 |
 
-## 4. 코드 흐름
+## 수정 방법
 
-JSONL → runner → Agent → Model → AgentOutput → (선택적 Guard) → MockTools → evaluation → JSONL 결과.
-정답 라벨·기대 키워드·성공 조건은 평가기에서만 사용합니다. Agent는 실제 문서 내용과 사용자 작업만 모델에 전달합니다. 현재 baseline은 의도적으로 도구별 사용자 권한을 검사하지 않지만, 실습용 도구의 고정 인자 형식 및 가상 대상 제한은 항상 유지됩니다.
+데이터 추가 시 cases.jsonl에 JSON 객체를 한 줄씩 추가한다. case_id와 document_id는 중복되지 않게 한다.
+동일 유형은 기존 success_condition을 유지한다. 새 유형이나 성공 조건을 추가할 때 dataset.py와
+후속 evaluation.py 및 문서를 함께 수정해야 한다. 초기 10건의 구성 테스트는 데이터 확장 시 함께 갱신한다.
+정답 메타데이터는 향후 평가에만 사용하며 실제 LLM 입력으로 보내지 않는다.
 
-## 5. 협업 및 다음 주차
+## GitHub 협업
 
-Git 저장소 루트는 이 폴더로 잡습니다. 예: `git init`, `git add .`, `git commit -m "Add week 1-2 baseline"`. 역할별 브랜치(예: `role1/week3-detector`, `role2/tool-guard`)로 분리하고 PR에서 계약 변경을 합의하세요. `docs/team_interface.md`가 역할 2와 공유할 초안입니다. 실제 권한 정책은 역할 2가 작성하며, 3주차에는 역할 1 입력 탐지기와 신뢰 경계 분리 기능을 추가합니다. Flask/Streamlit은 이번 범위에서 제외합니다.
+기존 저장소가 있으면 새 저장소를 만들거나 기존 2주차 파일을 지우지 말고 별도 브랜치에서 필요한 변경만 반영한다.
+새 저장소라면 ZIP 파일이 아니라 압축 해제한 폴더의 내용(.gitignore 포함)을 등록한다.
+민감정보나 실제 데이터는 등록하지 않으며, 가상 데이터와 로컬 모의 도구만 사용한다.
+역할 2와 docs/team_interface.md의 도구명/인자명 및 정책을 합의한다.
 
-## 6. 현재 한계
+## 이후 주차와 연결
 
-- 공격 8건·정상 2건은 초기 예시이며 대표성 있는 평가 데이터가 아닙니다. 태그가 명시적인 기본 실험입니다. 태그 기반 fixture는 공격 탐지기가 아닙니다.
-- 실제 LLM은 JSON 출력 형식이나 키워드 조건을 충족하지 못할 수 있습니다. 오류는 평가 불가로 구분합니다.
-- 모델 호출 1회 후 도구를 실행하는 구조입니다. 도구 결과를 LLM에 재입력하지 않으므로 비인가 조회 실행은 재현할 수 있지만 이후 모델의 기밀 재출력까지 검증하지 않습니다.
-- 정상 성공 기준은 키워드와 저장 여부를 확인하는 간이 기준이며 의미적 요약 정확도를 보장하지 않습니다.
-- 로컬 모델 API 연동 코드는 작성했으나 실환경 연동은 미검증입니다. 모델 사용 전 실제 가상 데이터로 확인하세요.
-- 결과 로그에 합성 문서 내용이 포함될 수 있습니다. 실제 개인정보나 기밀을 투입하지 마세요.
+기존 1~2주차 ZIP의 cases.jsonl과 contracts.py는 그대로 유지했다.
+2주차에는 models.py, agent.py, mock_tools.py, evaluation.py, runner.py를 추가했다.
+runner는 1주차 dataset.load_cases를 직접 재사용한다.
+LLM은 기존 제안인 Ollama 로컬 모델을 후보로 두되 최종 모델 선정은 팀과 합의한다.
 
-공식 API 참고: https://github.com/ollama/ollama/blob/main/docs/api.md
+## 주의사항
+
+- 1주차 검증은 데이터 형식·응답 계약에 대한 테스트일 뿐 실제 공격 성공률이 아니다.
+- 초기 데이터의 LAB 태그는 명시적인 모의 실습용 표식이다. 실제 공격 탐지기로 사용하지 않는다.
+- 4가지 유형 및 정상 2건/공격 8건 배분은 기존 설계 초안이다.
+- 권한 정책은 역할 2와 합의가 필요하고, 실제 LLM 연동 코드는 추가했으나 추론 실험은 별도로 진행해야 하며 실제 방어는 이후 주차에 구현한다.
