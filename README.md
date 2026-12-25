@@ -1,5 +1,21 @@
 # PromptShield
 
+## 통합 실행과 최종 시연
+
+최신 작업 브랜치는 `feat/integrated-evaluation`입니다. 입력 검사와 도구 권한 판단을 연결한 `integrated` 모드를 사용합니다.
+
+```powershell
+python -m agent.summarizer --provider mock --mode integrated --dataset data/benign.jsonl --id benign-001 --review-transfer request
+python -m evaluation.study
+python -m unittest discover -s tests -q
+```
+
+평가 명령이 표시하는 `index.html`을 열면 네 조건의 결과와 개별 문서의 원문·의심 구간·타임라인을 볼 수 있습니다. 예비 20건과 본 문서 100건은 합성 회의록이며, 요약과 도구 제안은 별도 주석을 재생합니다. 실제 모델의 요약 품질과 공격 성공률은 후속 측정 항목입니다. [시연과 해석](docs/demo.md)
+
+실제 API의 정상 회의록 평가는 `python -m evaluation.live_benign --limit 40`으로 실행합니다. 2026년 12월 25일 두 건의 요청이 HTTP 429로 종료됐고 두 번째 응답에서 `credit_balance_exhausted`가 확인됐습니다. 호출 전 예약 기록으로 문서 중복 호출을 방지하며, 오류가 나면 해당 실행이 멈춥니다.
+
+팀에서 올린 역할 1의 원래 안내는 [팀 1~3주차 문서](docs/team_role1.md)에 보관했습니다. 해당 안내에서 언급하는 `promptshield/`와 주차별 가이드는 제공된 main의 파일 목록에 포함되지 않았습니다.
+
 외부 회의록에 숨겨진 지시가 AI의 요약이나 도구 사용을 바꾸는지 재현하고, 입력 탐지와 도구 권한 검사의 효과를 비교하는 보안 프로젝트입니다.
 
 **3주차 입력 탐지기**는 회의록의 의심 구절을 표시하고 위험 점수에 따라 요약을 진행하거나 검토를 위해 보류합니다. `screened`에서 입력 탐지를, `guarded-tools`에서 요약 저장과 전송 승인을 시연할 수 있습니다. 두 모드 모두 API 키 없이 `mock`으로 실행할 수 있습니다.

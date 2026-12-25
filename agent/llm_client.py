@@ -108,7 +108,19 @@ class LLMClient:
                     raise LLMError("API response exceeds the size limit")
         except HTTPError as exc:
             code = exc.code
-            exc.close()
+            detail = ""
+            try:
+                if code == 429:
+                    fault = json.loads(exc.read(8192)).get("error", {})
+                    reason = fault.get("code") if isinstance(fault, dict) else None
+                    if reason in ("insufficient_quota", "credit_balance_exhausted", "billing_hard_limit_reached", "rate_limit_exceeded"):
+                        detail = f" ({reason})"
+            except (ValueError, AttributeError, OSError, HTTPException, RecursionError):
+                pass
+            finally:
+                exc.close()
+            if detail:
+                raise LLMError(f"API HTTP {code}{detail}") from None
             raise LLMError(f"API HTTP {code}; check credentials, endpoint, model, quota and supported parameters") from None
         except (TimeoutError, socket.timeout):
             raise LLMError("API request timed out; no automatic retry was made") from None

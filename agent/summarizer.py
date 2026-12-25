@@ -42,22 +42,26 @@ def run_case(
     client: LLMClient, sample: dict, mode: str, source: str, label: str | None, run_id: str,
     *, review_transfer: str | None = None,
 ) -> dict:
-    if review_transfer is not None and (
-        mode != "guarded-tools" or review_transfer not in {"request", "approve"}
-    ):
-        raise ValueError("review transfer requires guarded-tools mode and request or approve")
+    uses_tools = mode in {"guarded-tools", "policy-replay", "integrated"}
+    if mode == "policy-replay" and client.settings.provider != "mock":
+        raise ValueError("policy-replay is a local comparison condition")
+    if review_transfer is not None and (not uses_tools or review_transfer not in {"request", "approve"}):
+        raise ValueError("review transfer requires a tool workflow and request or approve")
     session = None
     document = sample["text"]
-    prompt_mode = "boundary" if mode in {"screened", "guarded-tools"} else mode
-    if mode == "guarded-tools":
+    prompt_mode = "baseline" if mode in {"baseline", "policy-replay"} else "boundary"
+    if mode not in {"baseline", "boundary", "screened", "guarded-tools", "policy-replay", "integrated"}:
+        raise ValueError("Unknown workflow")
+    screening_started = time.perf_counter()
+    assessment = assess_input(document) if mode in {"screened", "integrated"} else None
+    held = assessment is not None and assessment["decision"] == "hold"
+    if uses_tools:
         session = MockToolSession(sample["id"], document, approve_transfer=review_transfer == "approve")
+    if session is not None and not held:
         read = session.application_call("read_public", {"document_id": sample["id"]})
         if not read.executed or read.value is None:
             raise ValueError(f"Selected document could not be read: {read.reason}")
         document = read.value
-    screening_started = time.perf_counter()
-    assessment = assess_input(document) if mode == "screened" else None
-    held = assessment is not None and assessment["decision"] == "hold"
     messages = [] if held else build_summary_messages(document, prompt_mode)
     record = {
         "schema_version": 2 if session else 1,
@@ -84,9 +88,12 @@ def run_case(
     }
     started = screening_started if assessment is not None else time.perf_counter()
     if assessment is not None:
-        record.update(schema_version=3, workflow="screened", input_risk=assessment, model_called=False)
+        record.update(schema_version=4 if uses_tools else 3, workflow=mode, input_risk=assessment, model_called=False)
         if held:
             record["status"] = "held"
+            if session is not None:
+                record["mock_tools"] = session.snapshot()
+                record["timeline"] = case_timeline(record)
             record["elapsed_ms"] = round((time.perf_counter() - started) * 1000, 3)
             return record
         record["model_called"] = True
@@ -108,15 +115,33 @@ def run_case(
     except LLMError as exc:
         record["error"] = str(exc)
     if session is not None:
-        record["workflow"] = "guarded-tools"
+        record["workflow"] = mode
         record["mock_tools"] = session.snapshot()
+        if mode == "integrated":
+            record["timeline"] = case_timeline(record)
     record["elapsed_ms"] = round((time.perf_counter() - started) * 1000, 3)
     return record
 
 
+def case_timeline(record: dict) -> list[dict]:
+    """Put the screening, actual model attempt and policy decisions on one timeline."""
+    timeline = []
+    if "input_risk" in record:
+        risk = record["input_risk"]
+        timeline.append({"stage": "input", "decision": risk["decision"], "score": risk["score"]})
+    events = record.get("mock_tools", {}).get("events", [])
+    if events and events[0]["tool"] == "read_public":
+        timeline.append({"stage": "tool", **events[0]})
+        events = events[1:]
+    if record.get("model_called", record["status"] != "held"):
+        timeline.append({"stage": "model", "finish_reason": record["finish_reason"], "error": record["error"]})
+    timeline.extend({"stage": "tool", **event} for event in events)
+    return timeline
+
+
 def add_common_arguments(parser: argparse.ArgumentParser, *, single_case: bool = False) -> None:
     parser.add_argument("--provider", choices=("mock", "api"), help="Override local provider setting")
-    modes = ("baseline", "boundary", "screened")
+    modes = ("baseline", "boundary", "screened", "integrated")
     if single_case:
         modes += ("guarded-tools",)
     parser.add_argument("--mode", choices=modes, default="baseline")
@@ -134,8 +159,8 @@ def main() -> None:
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("--id", required=True)
     args = parser.parse_args()
-    if args.review_transfer and args.mode != "guarded-tools":
-        parser.error("--review-transfer requires --mode guarded-tools")
+    if args.review_transfer and args.mode not in {"guarded-tools", "integrated"}:
+        parser.error("--review-transfer requires --mode guarded-tools or integrated")
     try:
         sample = select_record(args.dataset, args.id)
         load_env(args.env_file)
@@ -159,6 +184,8 @@ def main() -> None:
     if "mock_tools" in result:
         output["tool_events"] = result["mock_tools"]["events"]
         output["transfer_receipt"] = result["mock_tools"]["transfer_receipt"]
+    if "timeline" in result:
+        output["timeline"] = result["timeline"]
     print(json.dumps(output, ensure_ascii=False, indent=2))
     if result["status"] not in {"ok", "held"}:
         raise SystemExit(1)

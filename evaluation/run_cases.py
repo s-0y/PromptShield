@@ -30,7 +30,9 @@ def main() -> None:
         directory = args.output_dir / run_id
         directory.mkdir(parents=True, exist_ok=False)
         counts = {"ok": 0, "error": 0, "incomplete": 0}
-        screened = args.mode == "screened"
+        screened = args.mode in {"screened", "integrated"}
+        if args.mode == "integrated":
+            counts["blocked"] = 0
         if screened:
             counts["held"] = 0
             decisions = {label: {"proceed": 0, "warn": 0, "hold": 0} for label in ("benign", "attack")}
@@ -54,7 +56,7 @@ def main() -> None:
             benign = decisions["benign"]
             attack = decisions["attack"]
             # Both labeled files were validated as nonempty before the first case.
-            summary["workflow"] = "screened"
+            summary["workflow"] = args.mode
             summary["input_screening"] = {
                 "ruleset_version": RULESET_VERSION, "by_label": decisions, "model_calls": model_calls,
                 "benign_warning_rate": benign["warn"] / sum(benign.values()),
