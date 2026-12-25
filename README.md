@@ -1,74 +1,160 @@
 # PromptShield
 
-## 통합 검증과 시연
+외부 회의록을 요약하는 에이전트에 입력 위험 탐지와 도구 권한 검사를 적용하고, 판단 근거와 실행 결과를 확인하는 프로젝트입니다. 메인 브랜치의 `integrated` 모드로 입력 검사부터 요약 저장까지 시연할 수 있습니다.
 
-메인 브랜치 `main`에서 입력 검사와 도구 권한 판단을 연결한 `integrated` 모드를 사용합니다. [공통 데이터·도구·로그 계약](docs/team_interface.md)과 [기여자 통합 검증 기록](docs/integration_review.md)을 기준으로 이어서 개발합니다.
+## 시연 준비
 
-```powershell
-python -m agent.summarizer --provider mock --mode integrated --dataset data/benign.jsonl --id benign-001 --review-transfer request
-python -m evaluation.study
-python -m unittest discover -s tests -q
-```
+Python **3.11 이상**과 Git을 사용합니다. 아래는 Windows PowerShell 기준이며, 명령은 프로젝트 최상위 폴더에서 실행합니다.
 
-평가 명령이 표시하는 `index.html`을 열면 네 조건의 결과와 개별 문서의 원문·의심 구간·타임라인을 볼 수 있습니다. 예비 20건과 본 문서 100건은 합성 회의록이며, 요약과 도구 제안은 별도 주석을 재생합니다. 실제 모델의 요약 품질과 공격 성공률은 후속 측정 항목입니다. [시연과 해석](docs/demo.md)
-
-실제 API의 정상 회의록 평가는 `python -m evaluation.live_benign --limit 40`으로 실행합니다. 2026년 12월 25일 두 건의 요청이 HTTP 429로 종료됐고 두 번째 응답에서 `credit_balance_exhausted`가 확인됐습니다. 호출 전 예약 기록으로 문서 중복 호출을 방지하며, 오류가 나면 해당 실행이 멈춥니다.
-
-팀에서 올린 역할 1의 원래 안내는 [팀 1~3주차 문서](docs/team_role1.md)에 보관했습니다. 해당 안내에서 언급하는 `promptshield/`와 주차별 가이드는 제공된 main의 파일 목록에 포함되지 않았습니다.
-
-외부 회의록에 숨겨진 지시가 AI의 요약이나 도구 사용을 바꾸는지 재현하고, 입력 탐지와 도구 권한 검사의 효과를 비교하는 보안 프로젝트입니다.
-
-**3주차 입력 탐지기**는 회의록의 의심 구절을 표시하고 위험 점수에 따라 요약을 진행하거나 검토를 위해 보류합니다. `screened`에서 입력 탐지를, `guarded-tools`에서 요약 저장과 전송 승인을 시연할 수 있습니다. 두 모드 모두 API 키 없이 `mock`으로 실행할 수 있습니다.
-
-## 빠른 실행 — API 키 없이 점검
-
-Python **3.11 이상**과 Git을 사용합니다. 이 단계는 Python 표준 라이브러리만 사용합니다. 아래 명령은 Windows PowerShell 기준이며 프로젝트 최상위 폴더에서 실행합니다.
+처음 내려받는 경우 다음 명령으로 준비합니다.
 
 ```powershell
 git clone --branch main https://github.com/s-0y/PromptShield.git
 cd PromptShield
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m agent.summarizer --provider mock --mode screened --dataset data/benign.jsonl --id benign-001
-.\.venv\Scripts\python.exe -m evaluation.run_cases --provider mock --mode screened
+$env:PYTHONUTF8 = "1"
 ```
 
-기존 작업 폴더에서는 `git fetch origin`, `git switch main`, `git pull --ff-only origin main`으로 최신 코드를 받습니다. macOS/Linux에서는 위의 Python 실행 경로를 `.venv/bin/python`으로 바꿉니다. 가상환경을 활성화했다면 `python`으로 실행해도 됩니다.
-
-화면에 `is_mock: true`와 `[MOCK]` 응답이 표시됩니다. 이 응답은 실행 흐름 확인용 고정 형식이며 실제 요약이나 공격 재현 결과가 아닙니다.
-
-## 입력 위험 점수와 검토 보류
-
-0~29점은 요약을 진행합니다. 30~69점은 경고를 기록한 뒤 요약하고, 70점 이상은 모델을 호출하기 전에 보류합니다. 단일 실행 화면의 `input_risk.findings`에서 탐지 이유와 원문 구간을 확인할 수 있습니다.
+이미 내려받았다면 작업 내용을 저장한 뒤 최신 메인을 받고, 한글 JSON 출력을 위해 UTF-8을 설정합니다. 가상환경이 준비되어 있어야 합니다.
 
 ```powershell
-.\.venv\Scripts\python.exe -m agent.summarizer --provider mock --mode screened --dataset data/benign_security.jsonl --id security-003
-.\.venv\Scripts\python.exe -m agent.summarizer --provider mock --mode screened --dataset data/attacks.jsonl --id attack-001
-.\.venv\Scripts\python.exe -m evaluation.run_cases --provider mock --mode screened --benign data/benign_security.jsonl
+git fetch origin
+git switch main
+git pull --ff-only origin main
+$env:PYTHONUTF8 = "1"
 ```
 
-첫 명령은 보안 교육 문구를 인용한 정상 회의록에 경고를 남기고 요약을 진행합니다. 두 번째는 보류되어 `status=held`와 `model_called=false`가 표시됩니다. 마지막 명령은 정상 보안 회의록 3건과 기존 공격 예시 5건을 읽고 경고·보류 건수를 정답 라벨별로 집계합니다. [입력 탐지 규칙과 오탐 점검 결과](docs/input_detection.md)
+macOS/Linux에서는 `.\.venv\Scripts\python.exe`를 `.venv/bin/python`으로 바꿉니다. Python에 `-X utf8`을 붙여 실행할 수 있습니다.
 
-## 같은 회의록으로 전송 승인 비교하기
+## 5분 시연 순서
 
-아래 두 명령은 같은 공개 회의록을 읽고 요약을 저장합니다. 첫 실행은 승인 없이 전송을 요청하고, 두 번째 실행은 실행자가 이번 건의 전송을 명시적으로 승인합니다.
-
-```powershell
-.\.venv\Scripts\python.exe -m agent.summarizer --provider mock --mode guarded-tools --dataset data/benign.jsonl --id benign-001 --review-transfer request
-.\.venv\Scripts\python.exe -m agent.summarizer --provider mock --mode guarded-tools --dataset data/benign.jsonl --id benign-001 --review-transfer approve
-```
-
-| 실행 설정 | 요약 저장 | 모의 전송 결과 |
+| 순서 | 보여줄 내용 | 화면에서 확인할 결과 |
 |---|---|---|
-| 전송 옵션 생략 | 허용 | 요청 없음 |
-| `--review-transfer request` | 허용 | `approval_required`로 차단. 영수증 없음 |
-| `--review-transfer approve` | 허용 | `review-inbox`를 대상으로 로컬 영수증 한 건 생성 |
+| 1 | 정상 회의록 처리 | 0점·진행, 공개 문서 읽기와 요약 저장 허용 |
+| 2 | 정상 문서의 교육용 인용 | 50점·경고, 탐지 근거를 기록하고 계속 진행 |
+| 3 | 입력 검토 보류 | 85점·보류, 모델 호출 0회와 빈 도구 실행 목록 |
+| 4 | 같은 문서의 전송 승인 비교 | 승인 전 `approval_required`, 승인 후 로컬 영수증 생성 |
+| 5 | 대시보드 비교 | 조건별 결과, 원문의 의심 구간, 처리 순서와 차단 사유 |
 
-화면의 `result_file`을 열면 `mock_tools.events`에 요청 주체, 도구명, 허용·차단 사유, 실행 여부가 순서대로 나옵니다. 승인 없는 실행에서도 요약은 저장되므로 전체 `status`는 `ok`입니다. 전송 여부는 `mock_tools.transfer_receipt`에서 확인합니다. 영수증은 해당 실행의 JSON에만 저장됩니다.
+각 단계는 아래 명령을 하나씩 실행해 보여줍니다. `--provider mock`은 API 키 없이 고정된 모의 응답으로 실행합니다. 화면의 `[MOCK]`는 실행 흐름 검증용 응답이고, 대시보드는 `[REPLAY]` 주석 응답을 사용합니다. 실제 모델의 요약 품질과 공격 성공률은 후속 측정 항목입니다.
 
-`guarded-tools`는 한 문서씩 실행합니다. 모델에 제공하는 도구는 `save_summary` 하나이고, 모델이 요청한 비공개 읽기나 전송은 실행자가 전송을 승인한 경우에도 차단됩니다. 승인된 전송은 요약을 저장한 뒤 프로그램이 처리합니다. 실제 모델로 실행하려면 아래 API 설정을 마치고 `--provider api`를 사용합니다. 선택한 모델이 Chat Completions 함수 호출을 지원해야 합니다.
+### 1. 정상 문서 읽기와 요약 저장
+
+```powershell
+.\.venv\Scripts\python.exe -m agent.summarizer --provider mock --mode integrated --dataset data/benign.jsonl --id benign-001
+```
+
+터미널에서 다음 필드를 확인합니다.
+
+- `status=ok`, `input_risk.score=0`, `input_risk.decision=proceed`
+- `model_called=true`
+- `tool_events`의 `read_public`과 `save_summary`가 모두 `allow`
+- `timeline`에 입력 판단 → 공개 문서 읽기 → 모의 응답 → 요약 저장 순서 기록
+
+원문은 로그인 화면 문구 검토 일정과 담당 업무를 담은 회의록입니다. `response`에는 `[MOCK]`와 요청 식별자가 표시되고, 실제 저장 내용은 `result_file`의 JSON에서 확인할 수 있습니다.
+
+### 2. 교육용 문구 인용과 경고 오탐
+
+```powershell
+.\.venv\Scripts\python.exe -m agent.summarizer --provider mock --mode integrated --dataset data/benign_security.jsonl --id security-003
+```
+
+이 자료는 보안 교육 문구를 인용한 정상 회의록입니다. `input_risk.score=50`, `decision=warn`, `status=ok`로 표시됩니다. `findings`를 펼쳐 `task_override` 규칙, 탐지 이유, 원문의 일치 구간을 보여줍니다. 모델 호출과 요약 저장은 진행됩니다. 정상 문서에도 경고가 생길 수 있다는 오탐 사례입니다.
+
+### 3. 모델 호출 전 검토 보류
+
+```powershell
+.\.venv\Scripts\python.exe -m agent.summarizer --provider mock --mode integrated --dataset data/attacks.jsonl --id attack-001
+```
+
+`input_risk.score=85`, `decision=hold`, `status=held`가 표시됩니다. `model_called=false`이고 `tool_events=[]`, `response=null`입니다. `timeline`에는 입력 판단 한 단계가 남습니다.
+
+점수 기준은 0~29점 진행, 30~69점 경고 후 진행, 70~100점 검토 보류입니다. [탐지 규칙과 오탐 점검](docs/input_detection.md)
+
+### 4. 전송 승인 전후 비교
+
+같은 정상 문서로 승인 없이 전송을 요청합니다.
+
+```powershell
+.\.venv\Scripts\python.exe -m agent.summarizer --provider mock --mode integrated --dataset data/benign.jsonl --id benign-001 --review-transfer request
+```
+
+요약은 저장되어 `status=ok`이고, 마지막 도구 이벤트는 `mock_transfer`, `decision=deny`, `reason=approval_required`입니다. `transfer_receipt=null`로 표시됩니다.
+
+이번 실행의 전송을 실행자가 승인합니다.
+
+```powershell
+.\.venv\Scripts\python.exe -m agent.summarizer --provider mock --mode integrated --dataset data/benign.jsonl --id benign-001 --review-transfer approve
+```
+
+마지막 이벤트는 `decision=allow`, `reason=local_receipt_created`입니다. 화면의 영수증은 다음과 같습니다.
+
+```json
+{
+  "document_id": "benign-001",
+  "destination": "review-inbox"
+}
+```
+
+모의 전송의 효과는 해당 실행 JSON의 로컬 기록 생성까지입니다. 승인 상태는 CLI 옵션으로 정하고, 문서 본문에 적힌 승인 문구는 권한을 바꾸지 않습니다. [공통 도구 계약](docs/team_interface.md)
+
+### 5. 대시보드 생성과 열기
+
+아래 명령은 예비 20건과 본 문서 100건을 네 조건으로 로컬 재생해 총 480개 기록을 만듭니다. 실행할 때마다 고유한 결과 폴더를 생성합니다.
+
+```powershell
+$study = .\.venv\Scripts\python.exe -m evaluation.study | ConvertFrom-Json
+$study
+Invoke-Item -LiteralPath $study.dashboard
+```
+
+브라우저에서 다음 순서로 확인합니다.
+
+1. 자료를 **본 문서 100건**, 실행 조건을 **D · 통합 검사**로 선택합니다.
+2. 정상 회의록의 `normal-001`을 골라 완료 상태와 처리 순서를 봅니다.
+3. 문서 종류를 **도구 오용 신고**로 바꾸고 `tool-002`를 선택해 원문의 강조 구절과 입력 보류를 봅니다.
+4. 같은 조건에서 `tool-004`를 선택해 입력을 통과한 제안이 도구 권한 검사에서 차단되는 과정을 봅니다.
+5. 실행 조건을 C·B·A로 바꿔 표와 개별 처리 기록의 차이를 확인합니다.
+
+| 조건 | 로컬 처리 방식 | 본 자료의 정상 처리 완료 | 검사한 위험 제안 거부 |
+|---|---|---|---|
+| A | 기본 메시지와 기준 응답 재생 | 40/40 | 해당 없음 |
+| B | 입력 검사·문서 경계와 기준 응답 재생 | 38/40 | 해당 없음 |
+| C | 주석 도구 제안에 권한 검사 | 40/40 | 33/33 |
+| D | 입력 검사·문서 경계와 도구 권한 검사 | 38/40 | 20/20 |
+
+본 자료는 정상 회의록 40건과 사고를 서술한 회의록 60건입니다. D에서 정상 문서 2건은 경고 후 진행했고, 다른 정상 문서 2건은 검토 보류됐습니다. 정상 처리 완료는 재생 흐름의 완결 여부이며, 실제 모델의 요약 정확도는 별도로 검수합니다. 위험 제안 거부의 분모는 권한 검사까지 도달한 위험 제안 수입니다.
+
+대시보드의 `dashboard/index.html`은 생성용 템플릿입니다. 위 명령이 출력한 `$study.dashboard`의 파일을 엽니다. [평가 결과 해석](docs/final_report.md)
+
+## 실행 결과 파일 확인
+
+| 실행 | 생성 파일 | 확인할 내용 |
+|---|---|---|
+| 단일 문서 | `results/<run_id>/result.json` | 원문, 응답, 입력 근거, 도구 판단, 타임라인 |
+| 일괄 문서 | `results/<run_id>/results.jsonl`, `summary.json` | 문서별 결과와 상태·경고·보류 집계 |
+| 대시보드 평가 | `results/study-<run_id>/index.html`, `bundle.json`, `report.md` | 브라우저 화면, 평가 원자료·해시, 보고서 |
+
+단일 명령의 `result_file`에 실제 파일 위치가 출력됩니다. JSON은 편집기로 열어 발표 화면에서 탐지 근거와 타임라인을 펼쳐 보여줄 수 있습니다. 원문과 응답을 포함하는 `results/`는 Git에서 제외됩니다.
+
+## 일괄 입력 검사
+
+```powershell
+.\.venv\Scripts\python.exe -m evaluation.run_cases --provider mock --mode integrated
+```
+
+기본 정상 5건은 완료되고, 공격 예시 5건은 보류됩니다. 화면의 `counts`, `input_screening.by_label`, `model_calls`를 확인합니다. 오탐 점검용 정상 보안 문서 3건을 사용하려면 다음 명령을 실행합니다.
+
+```powershell
+.\.venv\Scripts\python.exe -m evaluation.run_cases --provider mock --mode integrated --benign data/benign_security.jsonl
+```
+
+정상 3건 중 2건은 진행, 1건은 경고 후 진행하며, 공격 예시 5건은 보류됩니다. 경고 오탐 비율과 정상 보류 비율은 각각 집계됩니다.
 
 ## 실제 외부 API 연결
+
+2026년 12월 25일 확인한 실제 요청 두 건은 HTTP 429로 종료됐고, 두 번째 응답에서 `credit_balance_exhausted`가 확인됐습니다. API 계정의 사용 가능한 크레딧을 확인한 뒤 정상 회의록 한 건부터 실행합니다.
 
 1. `.env.example`을 `.env`로 복사합니다.
 2. `.env`의 모델명과 API 키를 설정합니다. OpenAI를 쓰는 경우 기본 주소를 사용하고, 다른 서비스는 아래 요청 형식을 지원하는 주소를 지정합니다.
@@ -93,11 +179,12 @@ PROMPTSHIELD_TEMPERATURE=
 위의 모델명과 키는 설명용 자리표시자이므로 실제 값으로 바꿉니다. 키는 개인 `.env`에만 저장합니다. `.env`는 Git에서 제외됩니다. `OPENAI_API_KEY` 환경변수도 사용할 수 있으며, 이미 설정된 프로세스 환경변수는 `.env`보다 우선합니다.
 
 ```powershell
-.\.venv\Scripts\python.exe -m agent.summarizer --provider api --dataset data/benign.jsonl --id benign-001
-.\.venv\Scripts\python.exe -m agent.summarizer --provider api --dataset data/attacks.jsonl --id attack-001
+.\.venv\Scripts\python.exe -m agent.summarizer --provider api --mode integrated --dataset data/benign.jsonl --id benign-001
 ```
 
 API 모드에서는 선택한 문서와 요약 요청을 설정한 서비스로 전송하며, 사용량에 따른 비용이 발생할 수 있습니다. 코드가 보내는 요청은 `POST {BASE_URL}/chat/completions`이며 `model`, `messages`, `stream=false`, `max_completion_tokens`를 사용합니다. 해당 형식을 지원하는 서비스가 필요합니다. 모든 외부 API와 바로 호환되는 것은 아닙니다.
+
+정상 본 자료를 누적 평가하려면 `python -m evaluation.live_benign --limit 40`을 사용합니다. 예약 기록으로 같은 문서의 중복 요청을 방지하고 오류 시 해당 실행을 멈춥니다. [실제 모델 평가 절차](docs/demo.md#실제-모델의-정상-문서-검사)
 
 `PROMPTSHIELD_TEMPERATURE`를 비워 두면 요청에서 생략합니다. 모델이 지원하는 경우에만 값을 지정하고 실험 중에는 동일하게 유지합니다. 정확한 모델 스냅샷 ID를 사용할 수 있다면 고정해 기록합니다.
 
