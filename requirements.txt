@@ -1,1 +1,1 @@
-# Python 3.10+ / 표준 라이브러리만 사용
+# Python >= 3.11. API client, runners and tests use only the standard library.

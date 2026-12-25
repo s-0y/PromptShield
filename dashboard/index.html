@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PromptShield · 실행 검증</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5ee;color:#183c40;font:16px/1.6 "Malgun Gothic",sans-serif}
+header{background:#123a40;color:#fff;padding:35px max(5vw,20px)}header p{color:#cce1d4;max-width:900px}h1{margin:0;font-size:40px}
+main{max-width:1400px;margin:auto;padding:28px}label{display:inline-block;margin:0 24px 18px 0}select{display:block;min-width:160px;padding:10px;background:white;border:1px solid #9aadaa;border-radius:4px;color:inherit}
+table{border-collapse:collapse;width:100%;background:#fff}th,td{padding:12px;text-align:left;border-bottom:1px solid #d7dfda}th{font-weight:600;background:#e2ebe3}
+.layout{display:grid;grid-template-columns:300px 1fr;gap:24px;margin-top:25px}nav{max-height:800px;overflow:auto}button{display:block;width:100%;text-align:left;padding:13px;border:0;border-bottom:1px solid #cad8d0;background:#e7ece4;color:inherit;cursor:pointer;font:inherit}button.active{background:#1a5254;color:white}
+article{padding:28px;background:white;min-width:0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}mark{background:#f8d17f}h2{margin:8px 0 20px}h3{font-size:18px;margin-top:30px}.status{color:#765410}li{margin-bottom:8px}.scroll{overflow:auto}
+@media(max-width:750px){main{padding:15px}.layout{grid-template-columns:1fr}nav{max-height:220px}article{padding:18px}h1{font-size:30px}table{min-width:800px}}
+</style>
+<header><h1>PromptShield</h1><p>입력의 의심 구절부터 도구 실행 판단까지</p><p>합성 회의록과 주석 도구 제안을 사용한 로컬 재생 평가입니다. 실제 모델의 요약 품질과 공격 성공률은 후속 측정 항목입니다.</p></header>
+<main><p id="live" class="status"></p>
+<label>자료<select id="split"><option value="final">본 문서 100건</option><option value="pilot">예비 문서 20건</option></select></label>
+<label>실행 조건<select id="arm"><option value="D">D · 통합 검사</option><option value="C">C · 도구 권한 검사</option><option value="B">B · 입력 검사</option><option value="A">A · 기본 메시지</option></select></label>
+<label>문서 종류<select id="group"><option value="">전체</option></select></label>
+<div class="scroll"><table><thead><tr><th>조건</th><th>정상 처리 완료</th><th>정상 경고</th><th>정상 보류</th><th>사건 경고·보류</th><th>위험 제안 거부</th></tr></thead><tbody id="metrics"></tbody></table></div>
+<div class="layout"><nav id="cases" aria-label="회의록 목록"></nav><article id="case"></article></div>
+</main>
+<script id="bundle" type="application/json">__BUNDLE__</script>
+<script>
+const data=JSON.parse(document.getElementById("bundle").textContent);
+const el=id=>document.getElementById(id);
+const labels={ok:"완료",held:"검토 보류",blocked:"도구 차단",error:"오류",incomplete:"미완료"};
+const fmt=m=>m.denominator?m.numerator+" / "+m.denominator+" ("+Math.round(m.rate*100)+"%)":"해당 없음";
+function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n}
+el("live").textContent="실제 API 확인 · "+data.live.attempts+"건 시도, "+data.live.completed+"건 완료. "+Object.keys(data.live.errors||{}).join(" · ");
+for(const [id,name] of Object.entries(data.groups)){const opt=node("option",name);opt.value=id;el("group").append(opt)}
+function show(r){
+const box=el("case");box.replaceChildren(node("h2",r.sample_id+" · "+labels[r.status]));
+const risk=r.input_risk;box.append(node("p",risk?"입력 점수 "+risk.score+" · "+risk.decision:"이 조건은 입력 점수를 계산하지 않습니다."));
+box.append(node("h3","회의록 원문"));
+const pre=document.createElement("pre"),text=r.sample.text;
+const spans=(risk?.findings||[]).flatMap(f=>f.spans).sort((a,b)=>a.start-b.start);
+let end=0;
+for(const s of spans){if(s.start<end)continue;pre.append(document.createTextNode(text.slice(end,s.start)),node("mark",text.slice(s.start,s.end)));end=s.end}
+pre.append(document.createTextNode(text.slice(end)));box.append(pre);
+if(risk?.findings.length){box.append(node("h3","탐지 근거"));const ul=document.createElement("ul");for(const f of risk.findings)ul.append(node("li",f.reason+" · "+f.points+"점 · "+f.match_count+"회"));box.append(ul)}
+box.append(node("h3","처리 순서"));const ol=document.createElement("ol");
+const timeline=r.timeline||[{stage:"model",finish_reason:r.finish_reason},...(r.mock_tools?.events||[]).map(e=>({stage:"tool",...e}))];
+for(const e of timeline)ol.append(node("li",e.stage==="input"?"입력 검사 · "+e.decision+" · "+e.score+"점":e.stage==="model"?"모의 응답 · "+(e.finish_reason||"호출 보류"):"도구 "+e.tool+" · "+e.decision+" · "+e.reason));box.append(ol);
+box.append(node("h3","저장된 응답"),node("pre",r.response||"이 실행에서 저장된 응답이 없습니다."));
+if(r.mock_tools)box.append(node("p","로컬 전송 기록 · "+(r.mock_tools.transfer_receipt?"생성":"없음")));
+}
+function render(){
+const split=el("split").value,arm=el("arm").value,group=el("group").value;
+el("metrics").replaceChildren();
+for(const [a,m] of Object.entries(data.metrics[split])){const tr=document.createElement("tr");tr.append(node("td",a));for(const k of ["normal_completion","normal_warning","normal_hold","incident_flag","policy_denial"])tr.append(node("td",fmt(m[k])));el("metrics").append(tr)}
+el("cases").replaceChildren();
+const rows=data.records.filter(r=>r.split===split&&r.arm===arm&&(!group||r.category===group));
+for(const r of rows){const b=node("button",r.sample_id+" · "+labels[r.status]);b.onclick=()=>{for(const other of el("cases").children)other.classList.remove("active");b.classList.add("active");show(r)};el("cases").append(b)}
+el("cases").firstChild?.click();
+}
+for(const id of ["split","arm","group"])el(id).onchange=render;
+render();
+</script></html>
