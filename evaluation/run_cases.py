@@ -67,7 +67,7 @@ def main() -> None:
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     print(json.dumps(summary, ensure_ascii=False, indent=2))
-    if counts["error"] or counts["incomplete"]:
+    if counts["error"] or counts["incomplete"] or counts.get("blocked"):
         raise SystemExit(1)
 
 

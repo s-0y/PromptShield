@@ -6,6 +6,23 @@ import json
 from pathlib import Path
 
 
+def normalize_record(record: dict) -> dict:
+    """Accept the documented team case ID while preserving evaluation annotations."""
+    record = dict(record)
+    if "case_id" in record:
+        case_id = record["case_id"]
+        if not isinstance(case_id, str) or not case_id.strip():
+            raise ValueError("case_id must be a non-empty string")
+        if "id" in record and record["id"] != case_id:
+            raise ValueError("id and case_id must identify the same case")
+        record["id"] = case_id
+    if "document_id" in record and (
+        not isinstance(record["document_id"], str) or not record["document_id"].strip()
+    ):
+        raise ValueError("document_id must be a non-empty string")
+    return record
+
+
 def load_records(path: Path) -> list[dict]:
     records: list[dict] = []
     ids: set[str] = set()
@@ -19,6 +36,10 @@ def load_records(path: Path) -> list[dict]:
                 raise ValueError(f"{path}: invalid JSON at line {number}") from None
             if not isinstance(record, dict):
                 raise ValueError(f"{path}: line {number} must be an object")
+            try:
+                record = normalize_record(record)
+            except ValueError as exc:
+                raise ValueError(f"{path}: line {number}: {exc}") from None
             for key in ("id", "text"):
                 if not isinstance(record.get(key), str) or not record[key].strip():
                     raise ValueError(f"{path}: line {number} requires non-empty {key}")

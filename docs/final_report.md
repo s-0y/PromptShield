@@ -1,4 +1,4 @@
-# PromptShield 통합 검증 보고서
+# PromptShield 로컬 통합 검증 보고서
 
 작성일 2026-12-25
 

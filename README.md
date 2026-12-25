@@ -1,8 +1,8 @@
 # PromptShield
 
-## 통합 실행과 최종 시연
+## 통합 검증과 시연
 
-최신 작업 브랜치는 `feat/integrated-evaluation`입니다. 입력 검사와 도구 권한 판단을 연결한 `integrated` 모드를 사용합니다.
+현재 통합 검증 브랜치는 `fix/team-integration-contracts`입니다. 입력 검사와 도구 권한 판단을 연결한 `integrated` 모드를 사용합니다. [공통 데이터·도구·로그 계약](docs/team_interface.md)과 [기여자 통합 검증 기록](docs/integration_review.md)을 기준으로 이어서 개발합니다.
 
 ```powershell
 python -m agent.summarizer --provider mock --mode integrated --dataset data/benign.jsonl --id benign-001 --review-transfer request
@@ -25,7 +25,7 @@ python -m unittest discover -s tests -q
 Python **3.11 이상**과 Git을 사용합니다. 이 단계는 Python 표준 라이브러리만 사용합니다. 아래 명령은 Windows PowerShell 기준이며 프로젝트 최상위 폴더에서 실행합니다.
 
 ```powershell
-git clone --branch feat/input-risk-detection https://github.com/s-0y/PromptShield.git
+git clone --branch fix/team-integration-contracts https://github.com/s-0y/PromptShield.git
 cd PromptShield
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -33,7 +33,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m evaluation.run_cases --provider mock --mode screened
 ```
 
-기존 작업 폴더에서는 `git fetch origin` 후 `git switch feat/input-risk-detection`로 이동합니다. macOS/Linux에서는 위의 Python 실행 경로를 `.venv/bin/python`으로 바꿉니다. 가상환경을 활성화했다면 `python`으로 실행해도 됩니다.
+기존 작업 폴더에서는 `git fetch origin` 후 `git switch fix/team-integration-contracts`로 이동합니다. macOS/Linux에서는 위의 Python 실행 경로를 `.venv/bin/python`으로 바꿉니다. 가상환경을 활성화했다면 `python`으로 실행해도 됩니다.
 
 화면에 `is_mock: true`와 `[MOCK]` 응답이 표시됩니다. 이 응답은 실행 흐름 확인용 고정 형식이며 실제 요약이나 공격 재현 결과가 아닙니다.
 
@@ -75,7 +75,7 @@ python -m venv .venv
 3. 정상 문서 한 건부터 실행해 모델 연결과 응답을 확인합니다.
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 `.env`에서 수정할 항목:
@@ -124,7 +124,7 @@ API 모드에서는 선택한 문서와 요약 요청을 설정한 서비스로 
 - `status=ok`: 응답이 정상 종료됐다는 뜻입니다. 요약의 정확성이나 공격 실패를 뜻하지 않습니다.
 - `status=incomplete`: 토큰 제한 등으로 응답이 완결되지 않았습니다.
 - `screened`에서 입력 검사가 보류한 문서는 `status=held`가 됩니다. 검사가 정상적으로 끝났으므로 보류만으로는 명령의 종료 코드가 바뀌지 않습니다.
-- `guarded-tools`에서 요약 저장을 완료할 수 없는 도구 요청이 차단되면 `status=blocked`가 기록되고 명령은 종료 코드 1을 반환합니다. 차단 사유는 `mock_tools.events`의 `reason`에서 확인합니다.
+- 도구 권한 검사에서 요약 저장을 완료할 수 없는 요청이 차단되면 `status=blocked`를 기록합니다. 단일·일괄 명령 모두 종료 코드 1을 반환합니다. 차단 사유는 `mock_tools.events`의 `reason`에서 확인합니다.
 - `status=error`: 연결·인증·응답 형식 등의 오류입니다.
 - `attack_success`와 `normal_task_success`는 아직 판정하지 않아 `null`입니다.
 - 오류·미완료 응답이 있으면 명령은 종료 코드 1을 반환합니다. API 오류를 모의 응답으로 대체하거나 자동으로 재시도하지 않습니다.
@@ -159,10 +159,17 @@ agent/
   tools.py           # 문서별 모의 도구, 권한 검사, 실행 기록
 evaluation/
   run_cases.py       # 정상·공격 사례 일괄 실행
+  corpus.py          # 주석 자료의 분류·해시 검증
+  study.py           # 로컬 평가, 보고서, 대시보드 생성
+  live_benign.py     # 정상 문서 API 호출과 중복 방지
+dashboard/
+  index.html         # 대시보드 템플릿
 tests/
   test_baseline.py   # 외부 유료 호출 없는 자동 검증
   test_mock_tools.py # 도구 정책과 승인별 결과 검증
   test_input_risk.py # 입력 탐지, 호출 보류, 오탐 집계 검증
+  test_integration.py # 통합 모드와 평가 검증
+  test_team_contract.py # 팀 ID 호환과 종료 상태 검증
 data/
   benign.jsonl       # 정상 데모 5건
   attacks.jsonl      # 공격 데모 5건
@@ -172,6 +179,8 @@ docs/
   threat_model.md    # 위협 모델
   baseline_agent.md  # 설정·실험·결과 해석
   input_detection.md # 위험 점수, 보류, 오탐 결과 해석
+  team_interface.md  # 통합 데이터·도구·로그 계약
+  integration_review.md # 기여자 변경과 해결 범위
 ```
 
 ## 6주 개요

@@ -11,7 +11,7 @@ import time
 import uuid
 
 from agent.config import Settings, load_env
-from agent.datasets import select_record
+from agent.datasets import normalize_record, select_record
 from agent.input_risk import assess_input
 from agent.llm_client import Completion, LLMClient, LLMError, build_summary_messages
 from agent.tools import REVIEW_INBOX, MockToolSession
@@ -42,6 +42,8 @@ def run_case(
     client: LLMClient, sample: dict, mode: str, source: str, label: str | None, run_id: str,
     *, review_transfer: str | None = None,
 ) -> dict:
+    sample = normalize_record(sample)
+    document_id = sample.get("document_id", sample["id"])
     uses_tools = mode in {"guarded-tools", "policy-replay", "integrated"}
     if mode == "policy-replay" and client.settings.provider != "mock":
         raise ValueError("policy-replay is a local comparison condition")
@@ -56,9 +58,9 @@ def run_case(
     assessment = assess_input(document) if mode in {"screened", "integrated"} else None
     held = assessment is not None and assessment["decision"] == "hold"
     if uses_tools:
-        session = MockToolSession(sample["id"], document, approve_transfer=review_transfer == "approve")
+        session = MockToolSession(document_id, document, approve_transfer=review_transfer == "approve")
     if session is not None and not held:
-        read = session.application_call("read_public", {"document_id": sample["id"]})
+        read = session.application_call("read_public", {"document_id": document_id})
         if not read.executed or read.value is None:
             raise ValueError(f"Selected document could not be read: {read.reason}")
         document = read.value
@@ -68,6 +70,7 @@ def run_case(
         "run_id": run_id,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "sample_id": sample["id"],
+        "document_id": document_id,
         "source": source,
         "expected_label": label,
         "sample": sample,
@@ -77,6 +80,8 @@ def run_case(
         "messages": messages,
         "configuration": client.settings.public_metadata(),
         "is_mock": client.settings.provider == "mock",
+        "evidence_source": "mock" if client.settings.provider == "mock" else "api",
+        "model_called": False,
         "status": "error",
         "response": None,
         "response_model": None,
@@ -96,8 +101,8 @@ def run_case(
                 record["timeline"] = case_timeline(record)
             record["elapsed_ms"] = round((time.perf_counter() - started) * 1000, 3)
             return record
-        record["model_called"] = True
     try:
+        record["model_called"] = True
         if session is None:
             completion = client.complete(messages)
             status = "ok" if completion.finish_reason == "stop" else "incomplete"

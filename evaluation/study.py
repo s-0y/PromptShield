@@ -65,7 +65,7 @@ def live_summary(path):
 
 
 def report_markdown(bundle):
-    lines = ["# PromptShield 통합 검증 보고서", "", "작성일 " + bundle["date"], "",
+    lines = ["# PromptShield 로컬 통합 검증 보고서", "", "작성일 " + bundle["date"], "",
              "입력 탐지부터 모의 도구 권한 판단까지 한 실행 기록으로 연결했다. 예비 문서 20건과 본 문서 100건을 네 조건에서 각각 처리했다.",
              "", "사건 문서는 사고 내용을 서술한 합성 회의록이다. 도구 제안과 기준 요약은 평가 메타데이터에서 재생한다. 결과에 is_mock=true와 evidence_source=annotated_replay를 기록했다.",
              "", "## 실행 조건", "", "| 조건 | 입력 처리 | 로컬 요약·도구 처리 |", "|---|---|---|",
