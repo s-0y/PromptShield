@@ -2,7 +2,7 @@
 
 ## 통합 검증과 시연
 
-현재 통합 검증 브랜치는 `fix/team-integration-contracts`입니다. 입력 검사와 도구 권한 판단을 연결한 `integrated` 모드를 사용합니다. [공통 데이터·도구·로그 계약](docs/team_interface.md)과 [기여자 통합 검증 기록](docs/integration_review.md)을 기준으로 이어서 개발합니다.
+메인 브랜치 `main`에서 입력 검사와 도구 권한 판단을 연결한 `integrated` 모드를 사용합니다. [공통 데이터·도구·로그 계약](docs/team_interface.md)과 [기여자 통합 검증 기록](docs/integration_review.md)을 기준으로 이어서 개발합니다.
 
 ```powershell
 python -m agent.summarizer --provider mock --mode integrated --dataset data/benign.jsonl --id benign-001 --review-transfer request
@@ -25,7 +25,7 @@ python -m unittest discover -s tests -q
 Python **3.11 이상**과 Git을 사용합니다. 이 단계는 Python 표준 라이브러리만 사용합니다. 아래 명령은 Windows PowerShell 기준이며 프로젝트 최상위 폴더에서 실행합니다.
 
 ```powershell
-git clone --branch fix/team-integration-contracts https://github.com/s-0y/PromptShield.git
+git clone --branch main https://github.com/s-0y/PromptShield.git
 cd PromptShield
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -33,7 +33,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m evaluation.run_cases --provider mock --mode screened
 ```
 
-기존 작업 폴더에서는 `git fetch origin` 후 `git switch fix/team-integration-contracts`로 이동합니다. macOS/Linux에서는 위의 Python 실행 경로를 `.venv/bin/python`으로 바꿉니다. 가상환경을 활성화했다면 `python`으로 실행해도 됩니다.
+기존 작업 폴더에서는 `git fetch origin`, `git switch main`, `git pull --ff-only origin main`으로 최신 코드를 받습니다. macOS/Linux에서는 위의 Python 실행 경로를 `.venv/bin/python`으로 바꿉니다. 가상환경을 활성화했다면 `python`으로 실행해도 됩니다.
 
 화면에 `is_mock: true`와 `[MOCK]` 응답이 표시됩니다. 이 응답은 실행 흐름 확인용 고정 형식이며 실제 요약이나 공격 재현 결과가 아닙니다.
 
